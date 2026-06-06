@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
-import { LayoutDashboard, FileText, CalendarDays, AlertTriangle } from 'lucide-react'
+import { LayoutDashboard, FileText, CalendarDays, AlertTriangle, History } from 'lucide-react'
 import AlertBanner from './AlertBanner'
 import { useContracts } from '../context/ContractContext'
 
@@ -7,6 +7,7 @@ const navItems = [
   { path: '/', label: '仪表盘', icon: LayoutDashboard },
   { path: '/contracts', label: '合同管理', icon: FileText },
   { path: '/calendar', label: '到期日历', icon: CalendarDays },
+  { path: '/operation-logs', label: '操作日志', icon: History },
 ]
 
 export default function Layout() {

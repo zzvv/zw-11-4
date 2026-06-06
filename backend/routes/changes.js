@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const ChangeRecord = require('../models/ChangeRecord');
 const Contract = require('../models/Contract');
+const OperationLog = require('../models/OperationLog');
+const { FIELD_LABELS } = require('../utils/fieldDiff');
 
 // 获取合同的变更记录
 router.get('/contract/:contractId', async (req, res) => {
@@ -23,6 +25,9 @@ router.post('/', async (req, res) => {
 
     const previousVersion = contract.version;
     const newVersion = previousVersion + 1;
+    const oldValue = changes.oldValue !== undefined ? changes.oldValue :
+      (changes.field === 'amount' ? contract.amount :
+       changes.field === 'expiryDate' ? contract.expiryDate : null);
 
     const record = new ChangeRecord({
       contractId,
@@ -41,6 +46,24 @@ router.post('/', async (req, res) => {
     if (changes.field === 'amount') contract.amount = changes.newValue;
     if (changes.field === 'expiryDate') contract.expiryDate = changes.newValue;
     await contract.save();
+
+    await OperationLog.create({
+      contractId: contract._id,
+      contractNo: contract.contractNo,
+      contractName: contract.name,
+      operationType: '变更提交',
+      operator: changedBy || '系统',
+      fieldChanges: [
+        {
+          field: changes.field,
+          fieldLabel: FIELD_LABELS[changes.field] || changes.field,
+          oldValue,
+          newValue: changes.newValue
+        }
+      ],
+      description: `提交「${changeType}」变更: ${reason}`,
+      extra: { changeType, reason, changeRecordId: record._id, version: newVersion }
+    });
 
     res.status(201).json({ success: true, data: record });
   } catch (error) {

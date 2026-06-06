@@ -66,6 +66,18 @@ export const ContractProvider = ({ children }) => {
     return res.data
   }
 
+  const fetchOperationLogs = async (filters = {}) => {
+    const params = new URLSearchParams()
+    Object.entries(filters).forEach(([k, v]) => { if (v) params.append(k, v) })
+    const res = await axios.get(`${API_BASE}/operation-logs?${params}`)
+    return res.data
+  }
+
+  const fetchOperationTypes = async () => {
+    const res = await axios.get(`${API_BASE}/operation-logs/types`)
+    return res.data
+  }
+
   useEffect(() => {
     fetchContracts()
     fetchStats()
@@ -76,7 +88,8 @@ export const ContractProvider = ({ children }) => {
     <ContractContext.Provider value={{
       contracts, stats, alerts, loading,
       fetchContracts, fetchStats, fetchAlerts,
-      createContract, updateContract, deleteContract, importContracts
+      createContract, updateContract, deleteContract, importContracts,
+      fetchOperationLogs, fetchOperationTypes
     }}>
       {children}
     </ContractContext.Provider>

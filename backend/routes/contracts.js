@@ -2,6 +2,16 @@ const express = require('express');
 const router = express.Router();
 const Contract = require('../models/Contract');
 const ChangeRecord = require('../models/ChangeRecord');
+const OperationLog = require('../models/OperationLog');
+const { compareObjects } = require('../utils/fieldDiff');
+
+const COMPARE_FIELDS = [
+  'name', 'contractNo', 'type',
+  'partyA.name', 'partyA.contact', 'partyA.address',
+  'partyB.name', 'partyB.contact', 'partyB.address',
+  'amount', 'signDate', 'effectiveDate', 'expiryDate',
+  'paymentMethod', 'status', 'relatedOrderNo', 'relatedProjectNo', 'remarks'
+];
 
 // 获取合同列表（支持筛选排序）
 router.get('/', async (req, res) => {
@@ -57,6 +67,28 @@ router.post('/', async (req, res) => {
   try {
     const contract = new Contract(req.body);
     await contract.save();
+
+    const operator = req.body.operator || '系统';
+    await OperationLog.create({
+      contractId: contract._id,
+      contractNo: contract.contractNo,
+      contractName: contract.name,
+      operationType: '创建',
+      operator,
+      fieldChanges: COMPARE_FIELDS.map(field => {
+        const parts = field.split('.');
+        let value = contract;
+        for (const part of parts) value = value?.[part];
+        return {
+          field,
+          fieldLabel: field,
+          oldValue: null,
+          newValue: value
+        };
+      }),
+      description: `创建合同: ${contract.contractNo} - ${contract.name}`
+    });
+
     res.status(201).json({ success: true, data: contract });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -66,8 +98,32 @@ router.post('/', async (req, res) => {
 // 更新合同
 router.put('/:id', async (req, res) => {
   try {
+    const oldContract = await Contract.findById(req.params.id);
+    if (!oldContract) return res.status(404).json({ success: false, message: '合同不存在' });
+
+    const oldData = oldContract.toObject();
     const contract = await Contract.findByIdAndUpdate(req.params.id, req.body, { new: true });
-    if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+
+    const changes = compareObjects(oldData, contract.toObject(), COMPARE_FIELDS);
+    const operator = req.body.operator || '系统';
+
+    if (changes.length > 0) {
+      const statusChanged = changes.find(c => c.field === 'status');
+      const operationType = statusChanged ? '状态流转' : '编辑';
+
+      await OperationLog.create({
+        contractId: contract._id,
+        contractNo: contract.contractNo,
+        contractName: contract.name,
+        operationType,
+        operator,
+        fieldChanges: changes,
+        description: statusChanged
+          ? `合同状态从「${statusChanged.oldValue}」变更为「${statusChanged.newValue}」`
+          : `编辑合同信息，共修改 ${changes.length} 个字段`
+      });
+    }
+
     res.json({ success: true, data: contract });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -77,6 +133,20 @@ router.put('/:id', async (req, res) => {
 // 删除合同
 router.delete('/:id', async (req, res) => {
   try {
+    const contract = await Contract.findById(req.params.id);
+    if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
+
+    const operator = req.query.operator || '系统';
+    await OperationLog.create({
+      contractId: contract._id,
+      contractNo: contract.contractNo,
+      contractName: contract.name,
+      operationType: '删除',
+      operator,
+      fieldChanges: [],
+      description: `删除合同: ${contract.contractNo} - ${contract.name}`
+    });
+
     await Contract.findByIdAndDelete(req.params.id);
     await require('../models/PaymentPlan').deleteMany({ contractId: req.params.id });
     await ChangeRecord.deleteMany({ contractId: req.params.id });
