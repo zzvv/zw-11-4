@@ -15,8 +15,10 @@ const operationTypeStyles = {
   '变更提交': 'bg-purple-100 text-purple-700'
 }
 
-const formatValue = (value) => {
-  if (value === null || value === undefined || value === '') return '-'
+const formatValue = (value, isDeletedNew = false) => {
+  if (value === null || value === undefined || value === '') {
+    return isDeletedNew ? '已删除' : '-'
+  }
   if (typeof value === 'number') {
     if (value >= 1000) return `¥${value.toLocaleString()}`
     return String(value)
@@ -227,27 +229,34 @@ export default function OperationLogList() {
                           <FileText size={12} />
                           字段变更详情
                         </div>
-                        {log.fieldChanges.map((change, idx) => (
-                          <div key={idx} className="bg-gray-50 rounded-lg p-3">
-                            <div className="text-sm font-medium text-gray-700 mb-2">
-                              {change.fieldLabel || change.field}
-                            </div>
-                            <div className="grid grid-cols-2 gap-4 text-sm">
-                              <div>
-                                <div className="text-xs text-gray-400 mb-1">变更前</div>
-                                <div className="text-gray-600 bg-white px-2 py-1 rounded border border-gray-200">
-                                  {formatValue(change.oldValue)}
+                        {log.fieldChanges.map((change, idx) => {
+                          const isDelete = log.operationType === '删除'
+                          return (
+                            <div key={idx} className="bg-gray-50 rounded-lg p-3">
+                              <div className="text-sm font-medium text-gray-700 mb-2">
+                                {change.fieldLabel || change.field}
+                              </div>
+                              <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div>
+                                  <div className="text-xs text-gray-400 mb-1">变更前</div>
+                                  <div className="text-gray-600 bg-white px-2 py-1 rounded border border-gray-200">
+                                    {formatValue(change.oldValue)}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-xs text-gray-400 mb-1">变更后</div>
+                                  <div className={`px-2 py-1 rounded border font-medium ${
+                                    isDelete
+                                      ? 'text-danger-700 bg-danger-50 border-danger-200'
+                                      : 'text-gray-900 bg-primary-50 border-primary-200'
+                                  }`}>
+                                    {formatValue(change.newValue, isDelete)}
+                                  </div>
                                 </div>
                               </div>
-                              <div>
-                                <div className="text-xs text-gray-400 mb-1">变更后</div>
-                                <div className="text-gray-900 font-medium bg-primary-50 px-2 py-1 rounded border border-primary-200">
-                                  {formatValue(change.newValue)}
-                                </div>
-                              </div>
                             </div>
-                          </div>
-                        ))}
+                          )
+                        })}
                       </div>
                     )}
                   </div>

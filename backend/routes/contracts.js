@@ -3,7 +3,7 @@ const router = express.Router();
 const Contract = require('../models/Contract');
 const ChangeRecord = require('../models/ChangeRecord');
 const OperationLog = require('../models/OperationLog');
-const { compareObjects } = require('../utils/fieldDiff');
+const { compareObjects, FIELD_LABELS, getNestedValue } = require('../utils/fieldDiff');
 
 const COMPARE_FIELDS = [
   'name', 'contractNo', 'type',
@@ -137,13 +137,25 @@ router.delete('/:id', async (req, res) => {
     if (!contract) return res.status(404).json({ success: false, message: '合同不存在' });
 
     const operator = req.query.operator || '系统';
+    const contractData = contract.toObject();
+
+    const deleteFieldChanges = COMPARE_FIELDS.map(field => {
+      const oldValue = getNestedValue(contractData, field);
+      return {
+        field,
+        fieldLabel: FIELD_LABELS[field] || field,
+        oldValue,
+        newValue: null
+      };
+    });
+
     await OperationLog.create({
       contractId: contract._id,
       contractNo: contract.contractNo,
       contractName: contract.name,
       operationType: '删除',
       operator,
-      fieldChanges: [],
+      fieldChanges: deleteFieldChanges,
       description: `删除合同: ${contract.contractNo} - ${contract.name}`
     });
 
